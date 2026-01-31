@@ -1,23 +1,20 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import Image from 'next/image';
-import { Navbar } from '@/components/store/Navbar';
-import { Footer } from '@/components/store/Footer';
-import { AuthProvider } from '@/lib/contexts/AuthContext';
-import { CartProvider, useCart } from '@/lib/contexts/CartContext';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Plus, Minus, ArrowLeft, Zap, File as Fire } from 'lucide-react';
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { Navbar } from "@/components/store/Navbar";
+import { Footer } from "@/components/store/Footer";
+import { AuthProvider } from "@/lib/contexts/AuthContext";
+import { CartProvider, useCart } from "@/lib/contexts/CartContext";
+import { Button } from "@/components/ui/button";
 
 interface Product {
   _id: string;
   name: string;
   basePrice: number;
   discount: number;
-  discountType: 'percentage' | 'fixed';
+  discountType: "percentage" | "fixed";
   weight: string;
   weightUnit: string;
   stock: number;
@@ -29,305 +26,158 @@ interface Product {
   isFeatured: boolean;
 }
 
-function ProductDetailContent() {
-  const params = useParams();
-  const productId = params?.id as string;
+function AllProductsContent() {
   const { addItem } = useCart();
-  const [product, setProduct] = useState<Product | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [quantity, setQuantity] = useState(1);
-  const [selectedWeight, setSelectedWeight] = useState('');
-  const [isAdding, setIsAdding] = useState(false);
-  const [showNotification, setShowNotification] = useState(false);
 
   useEffect(() => {
-    fetchProduct();
-  }, [productId]);
+    fetchProducts();
+  }, []);
 
-  const fetchProduct = async () => {
+  const fetchProducts = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/products/${productId}`);
+      const res = await fetch("/api/products");
       if (res.ok) {
         const data = await res.json();
-        setProduct(data.product);
-        if (data.product.weight) {
-          setSelectedWeight(data.product.weight);
-        }
+        setProducts(data.products || []);
       }
     } catch (error) {
-      console.error('[Product Detail] Failed to fetch:', error);
+      console.error("Failed to fetch products:", error);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const calculatePrice = () => {
-    if (!product) return 0;
-
+  const calculatePrice = (product: Product) => {
     let price = product.basePrice;
-
     if (product.discount) {
-      if (product.discountType === 'percentage') {
-        price = price - (price * product.discount) / 100;
-      } else {
-        price = price - product.discount;
-      }
+      price =
+        product.discountType === "percentage"
+          ? price - (price * product.discount) / 100
+          : price - product.discount;
     }
-
     return Math.max(0, price);
-  };
-
-  const calculateGST = (price: number) => {
-    return (price * 0.17).toFixed(2);
-  };
-
-  const handleAddToCart = async () => {
-    if (!product) return;
-
-    if (!selectedWeight) {
-      alert('Please select a weight');
-      return;
-    }
-
-    setIsAdding(true);
-    try {
-      const finalPrice = calculatePrice();
-      const gst = parseFloat(calculateGST(finalPrice));
-
-      addItem({
-        id: product._id,
-        name: product.name,
-        price: finalPrice + gst,
-        quantity,
-        weight: selectedWeight,
-        image: product.image,
-      });
-
-      setShowNotification(true);
-      setTimeout(() => setShowNotification(false), 3000);
-      setQuantity(1);
-    } finally {
-      setIsAdding(false);
-    }
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-white flex flex-col">
+      <div className="min-h-screen flex flex-col">
         <Navbar />
         <main className="flex-1 flex items-center justify-center">
-          <p className="text-gray-600">Loading product...</p>
+          <p className="text-gray-600">Loading products...</p>
         </main>
         <Footer />
       </div>
     );
   }
 
-  if (!product) {
+  if (products.length === 0) {
     return (
-      <div className="min-h-screen bg-white flex flex-col">
+      <div className="min-h-screen flex flex-col">
         <Navbar />
         <main className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <p className="text-gray-600 mb-4">Product not found</p>
-            <Button asChild className="bg-green-700">
-              <Link href="/products">Back to Products</Link>
-            </Button>
-          </div>
+          <p className="text-gray-600">No products available</p>
         </main>
         <Footer />
       </div>
     );
   }
-
-  const finalPrice = calculatePrice();
-  const gst = calculateGST(finalPrice);
-  const totalWithGST = finalPrice + parseFloat(gst);
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
+    <div className="min-h-screen flex flex-col bg-white">
       <Navbar />
-
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
-        <Button
-          asChild
-          variant="ghost"
-          className="mb-6 text-gray-700 hover:text-green-700"
-        >
-          <Link href="/products" className="flex items-center gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Products
-          </Link>
-        </Button>
+        <h1 className="text-4xl font-bold mb-8 text-gray-900">All Products</h1>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* Product Image */}
-          <div className="bg-gray-100 rounded-lg overflow-hidden h-96 md:h-full">
-            {product.image ? (
-              <Image
-                src={product.image || '/placeholder.svg'}
-                alt={product.name}
-                width={500}
-                height={500}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gray-200">
-                <span className="text-gray-400">No image available</span>
-              </div>
-            )}
-          </div>
-
-          {/* Product Details */}
-          <div className="flex flex-col justify-between">
-            {/* Tags */}
-            <div className="flex gap-2 mb-4 flex-wrap">
-              {product.isFlashSale && (
-                <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-sm font-medium">
-                  <Zap className="h-4 w-4" />
-                  Flash Sale
-                </span>
-              )}
-              {product.isHot && (
-                <span className="inline-flex items-center gap-1 bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-medium">
-                  <Fire className="h-4 w-4" />
-                  Hot Product
-                </span>
-              )}
-              {product.isFeatured && (
-                <span className="inline-block bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
-                  Featured
-                </span>
-              )}
-            </div>
-
-            <div>
-              <h1 className="text-4xl font-bold text-gray-900 mb-2">{product.name}</h1>
-              <p className="text-gray-600 mb-6">
-                Category: <span className="font-medium text-gray-900">{product.category}</span>
-              </p>
-
-              {product.description && (
-                <p className="text-gray-700 mb-6">{product.description}</p>
-              )}
-
-              {/* Weight Selection */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Weight / Size
-                </label>
-                <select
-                  value={selectedWeight}
-                  onChange={(e) => setSelectedWeight(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-4 py-2"
-                >
-                  <option value="">Select weight...</option>
-                  {product.weight && (
-                    <option value={product.weight}>
-                      {product.weight} {product.weightUnit}
-                    </option>
-                  )}
-                </select>
-              </div>
-
-              {/* Pricing */}
-              <div className="mb-6 bg-gray-50 p-4 rounded-lg">
-                <div className="flex items-baseline gap-2 mb-2">
-                  <span className="text-3xl font-bold text-green-700">Rs. {finalPrice.toFixed(0)}</span>
-                  {product.discount > 0 && (
-                    <span className="text-lg text-gray-500 line-through">
-                      Rs. {product.basePrice.toFixed(0)}
-                    </span>
-                  )}
-                </div>
-
-                {product.discount > 0 && (
-                  <p className="text-sm text-orange-600 font-medium">
-                    Save {product.discountType === 'percentage' ? product.discount + '%' : 'Rs. ' + product.discount}
-                  </p>
-                )}
-
-                <div className="mt-4 pt-4 border-t border-gray-200 space-y-1 text-sm">
-                  <div className="flex justify-between text-gray-600">
-                    <span>Subtotal:</span>
-                    <span>Rs. {finalPrice.toFixed(0)}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-600">
-                    <span>GST (17%):</span>
-                    <span>Rs. {gst}</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-gray-900 pt-2 border-t border-gray-200">
-                    <span>Total:</span>
-                    <span>Rs. {totalWithGST.toFixed(0)}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Stock Status */}
-              <div className={`mb-6 p-3 rounded-lg ${product.stock > 0 ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'}`}>
-                <p className="text-sm font-medium">
-                  {product.stock > 0
-                    ? `${product.stock} items in stock`
-                    : 'Out of stock'}
-                </p>
-              </div>
-
-              {/* Quantity Selector */}
-              <div className="mb-6 flex items-center gap-4">
-                <label className="text-sm font-medium text-gray-700">Quantity:</label>
-                <div className="flex items-center border border-gray-300 rounded-lg">
-                  <button
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="p-2 hover:bg-gray-100"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <input
-                    type="number"
-                    value={quantity}
-                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="w-12 text-center border-0 focus:outline-none"
-                  />
-                  <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="p-2 hover:bg-gray-100"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Add to Cart Button */}
-              <Button
-                onClick={handleAddToCart}
-                disabled={!product || product.stock === 0 || isAdding || !selectedWeight}
-                className="w-full bg-green-700 hover:bg-green-800 text-white py-3 text-lg font-semibold"
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {products.map((product) => {
+            const finalPrice = calculatePrice(product);
+            return (
+              <div
+                key={product._id}
+                className="border rounded-lg overflow-hidden bg-white shadow-sm"
               >
-                {isAdding ? 'Adding...' : 'Add to Cart'}
-              </Button>
+                <Link href={`/products/${product._id}`}>
+                  <div className="relative h-64 w-full">
+                    <Image
+                      src={product.image || "/placeholder.svg"}
+                      alt={product.name}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                </Link>
 
-              {/* Notification */}
-              {showNotification && (
-                <div className="mt-4 bg-green-100 border border-green-400 text-green-800 px-4 py-3 rounded">
-                  Product added to cart successfully!
+                <div className="p-4 flex flex-col justify-between h-full">
+                  <div className="mb-2">
+                    <h2 className="text-lg font-bold text-gray-900">
+                      {product.name}
+                    </h2>
+                    <p className="text-gray-600 text-sm">{product.category}</p>
+                  </div>
+
+                  <div className="mb-2">
+                    <span className="text-green-700 font-bold text-lg">
+                      Rs. {finalPrice.toFixed(0)}
+                    </span>
+                    {product.discount > 0 && (
+                      <span className="line-through text-gray-400 text-sm ml-2">
+                        Rs. {product.basePrice.toFixed(0)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2 flex-wrap mb-2">
+                    {product.isFlashSale && (
+                      <span className="text-orange-800 bg-orange-100 px-2 py-1 rounded text-xs font-medium">
+                        Flash Sale
+                      </span>
+                    )}
+                    {product.isHot && (
+                      <span className="text-red-800 bg-red-100 px-2 py-1 rounded text-xs font-medium">
+                        Hot
+                      </span>
+                    )}
+                    {product.isFeatured && (
+                      <span className="text-blue-800 bg-blue-100 px-2 py-1 rounded text-xs font-medium">
+                        Featured
+                      </span>
+                    )}
+                  </div>
+
+                  <Button
+                    onClick={() =>
+                      addItem({
+                        id: product._id,
+                        name: product.name,
+                        price: finalPrice,
+                        quantity: 1,
+                        weight: product.weight,
+                        image: product.image,
+                      })
+                    }
+                    className="w-full bg-green-700 hover:bg-green-800 text-white mt-auto"
+                  >
+                    Add to Cart
+                  </Button>
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
+            );
+          })}
         </div>
       </main>
-
       <Footer />
     </div>
   );
 }
 
-export default function ProductDetailPage() {
+export default function AllProductsPage() {
   return (
     <AuthProvider>
       <CartProvider>
-        <ProductDetailContent />
+        <AllProductsContent />
       </CartProvider>
     </AuthProvider>
   );

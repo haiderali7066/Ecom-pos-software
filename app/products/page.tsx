@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Navbar } from "@/components/store/Navbar";
 import { Footer } from "@/components/store/Footer";
@@ -20,7 +20,7 @@ interface Product {
   weight: string;
   weightUnit: string;
   stock: number;
-  category: string; // store category _id
+  category: string;
   isFlashSale: boolean;
   isHot: boolean;
   isFeatured: boolean;
@@ -46,15 +46,10 @@ function ProductsContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterDeals, setFilterDeals] = useState<string[]>([]);
 
-  // Fetch categories on mount
   useEffect(() => {
     fetchCategories();
-  }, []);
-
-  // Fetch products whenever filters change
-  useEffect(() => {
     fetchProducts();
-  }, [selectedCategory, searchQuery]);
+  }, []);
 
   const fetchCategories = async () => {
     try {
@@ -87,7 +82,6 @@ function ProductsContent() {
     }
   };
 
-  // Filter products locally for price and deals
   const filteredProducts = products.filter((product) => {
     const matchPrice =
       product.basePrice >= priceRange[0] && product.basePrice <= priceRange[1];
@@ -116,7 +110,6 @@ function ProductsContent() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Sidebar Filters - Desktop */}
           <div className="hidden lg:block">
             <FilterSidebar
               categories={categories}
@@ -129,7 +122,6 @@ function ProductsContent() {
             />
           </div>
 
-          {/* Mobile Filter Toggle */}
           <div className="lg:hidden mb-6">
             <Button
               onClick={() => setShowFilters(!showFilters)}
@@ -159,9 +151,7 @@ function ProductsContent() {
             )}
           </div>
 
-          {/* Products Grid */}
           <div className="lg:col-span-3">
-            {/* Search Bar */}
             <div className="mb-6">
               <Input
                 type="search"
@@ -185,6 +175,7 @@ function ProductsContent() {
                     setPriceRange([0, 10000]);
                     setFilterDeals([]);
                     setSearchQuery("");
+                    fetchProducts();
                   }}
                   variant="outline"
                 >
@@ -213,27 +204,20 @@ function ProductsContent() {
   );
 }
 
-// Filter Sidebar Component
-function FilterSidebar({
-  categories,
-  selectedCategory,
-  onCategoryChange,
-  priceRange,
-  onPriceChange,
-  filterDeals,
-  onFilterDealsChange,
-}: {
-  categories: Category[];
-  selectedCategory: string;
-  onCategoryChange: (cat: string) => void;
-  priceRange: number[];
-  onPriceChange: (range: number[]) => void;
-  filterDeals: string[];
-  onFilterDealsChange: (deals: string[]) => void;
-}) {
+function FilterSidebar(props: any) {
+  const {
+    categories,
+    selectedCategory,
+    onCategoryChange,
+    priceRange,
+    onPriceChange,
+    filterDeals,
+    onFilterDealsChange,
+  } = props;
+
   const toggleDeal = (deal: string) => {
     if (filterDeals.includes(deal)) {
-      onFilterDealsChange(filterDeals.filter((d) => d !== deal));
+      onFilterDealsChange(filterDeals.filter((d: string) => d !== deal));
     } else {
       onFilterDealsChange([...filterDeals, deal]);
     }
@@ -241,13 +225,12 @@ function FilterSidebar({
 
   return (
     <div className="bg-gray-50 rounded-lg p-6 sticky top-20">
-      {/* Category Filter */}
       <div className="mb-6">
         <h3 className="font-bold text-gray-900 mb-3">Categories</h3>
         <div className="space-y-2">
           <button
             onClick={() => onCategoryChange("")}
-            className={`block w-full text-left px-3 py-2 rounded transition ${
+            className={`block w-full text-left px-3 py-2 rounded ${
               !selectedCategory
                 ? "bg-green-700 text-white font-medium"
                 : "text-gray-700 hover:bg-gray-200"
@@ -255,12 +238,12 @@ function FilterSidebar({
           >
             All Products
           </button>
-          {categories.map((cat) => (
+          {categories.map((cat: Category) => (
             <button
               key={cat._id}
-              onClick={() => onCategoryChange(cat._id)}
-              className={`block w-full text-left px-3 py-2 rounded transition ${
-                selectedCategory === cat._id
+              onClick={() => onCategoryChange(cat.name)}
+              className={`block w-full text-left px-3 py-2 rounded ${
+                selectedCategory === cat.name
                   ? "bg-green-700 text-white font-medium"
                   : "text-gray-700 hover:bg-gray-200"
               }`}
@@ -271,88 +254,56 @@ function FilterSidebar({
         </div>
       </div>
 
-      {/* Price Range Filter */}
       <div className="mb-6 pb-6 border-b border-gray-200">
         <h3 className="font-bold text-gray-900 mb-3">Price Range</h3>
-        <div className="space-y-3">
-          <div>
-            <label className="text-sm text-gray-600">
-              Min: Rs. {priceRange[0]}
-            </label>
-            <input
-              type="range"
-              min="0"
-              max="10000"
-              step="100"
-              value={priceRange[0]}
-              onChange={(e) =>
-                onPriceChange([parseInt(e.target.value), priceRange[1]])
-              }
-              className="w-full"
-            />
-          </div>
-          <div>
-            <label className="text-sm text-gray-600">
-              Max: Rs. {priceRange[1]}
-            </label>
-            <input
-              type="range"
-              min="0"
-              max="10000"
-              step="100"
-              value={priceRange[1]}
-              onChange={(e) =>
-                onPriceChange([priceRange[0], parseInt(e.target.value)])
-              }
-              className="w-full"
-            />
-          </div>
-        </div>
+        <input
+          type="range"
+          min="0"
+          max="10000"
+          step="100"
+          value={priceRange[0]}
+          onChange={(e) =>
+            onPriceChange([parseInt(e.target.value), priceRange[1]])
+          }
+          className="w-full"
+        />
+        <input
+          type="range"
+          min="0"
+          max="10000"
+          step="100"
+          value={priceRange[1]}
+          onChange={(e) =>
+            onPriceChange([priceRange[0], parseInt(e.target.value)])
+          }
+          className="w-full mt-2"
+        />
       </div>
 
-      {/* Deals Filter */}
       <div>
         <h3 className="font-bold text-gray-900 mb-3">Special Offers</h3>
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 cursor-pointer">
+        {["hot", "flash", "featured"].map((deal) => (
+          <label key={deal} className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
-              checked={filterDeals.includes("hot")}
-              onChange={() => toggleDeal("hot")}
-              className="rounded"
+              checked={filterDeals.includes(deal)}
+              onChange={() => toggleDeal(deal)}
             />
-            <span className="text-sm text-gray-700">Hot Products</span>
+            <span className="text-sm text-gray-700 capitalize">{deal}</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={filterDeals.includes("flash")}
-              onChange={() => toggleDeal("flash")}
-              className="rounded"
-            />
-            <span className="text-sm text-gray-700">Flash Sales</span>
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={filterDeals.includes("featured")}
-              onChange={() => toggleDeal("featured")}
-              className="rounded"
-            />
-            <span className="text-sm text-gray-700">Featured</span>
-          </label>
-        </div>
+        ))}
       </div>
     </div>
   );
 }
 
-// Main Page
 export default function ProductsPage() {
   return (
     <AuthProvider>
       <CartProvider>
-        <ProductsContent />
+        <Suspense fallback={<div className="p-10 text-center">Loading...</div>}>
+          <ProductsContent />
+        </Suspense>
       </CartProvider>
     </AuthProvider>
   );
